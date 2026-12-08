@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>КОТ-КАЙДЗЮ: РАЗГРОМ ГОРОДА</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            background-color: #070612;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* HUD */
+        #hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 14px 22px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #hud.active {
+            opacity: 1;
+        }
+
+        .hud-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hud-right {
+            align-items: flex-end;
+        }
+
+        .score-box {
+            font-family: 'Rubik', sans-serif;
+            font-size: clamp(24px, 4vw, 38px);
+            font-weight: 900;
+            color: #ffde59;
+            text-shadow: 0 3px 14px rgba(255, 222, 89, 0.5);
+            line-height: 1;
+        }
+
+        .best-box {
+            font-family: 'Rubik', sans-serif;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .combo-badge {
+            display: inline-block;
+            background: linear-gradient(90deg, #ff4d94, #ff9900);
+            color: #fff;
+            font-family: 'Rubik', sans-serif;
+            font-size: 14px;
+            font-weight: 900;
+            padding: 4px 12px;
+            border-radius: 99px;
+            box-shadow: 0 4px 12px rgba(255, 77, 148, 0.45);
+            opacity: 0;
+            transform: scale(0.85);
+            transition: opacity 0.2s, transform 0.2s;
+            width: fit-content;
+        }
+
+        .combo-badge.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .bar-label {
+            font-family: 'Rubik', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: #e2e8f0;
+            min-width: 58px;
+            text-align: right;
+        }
+
+        .bar-bg {
+            width: 170px;
+            height: 13px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .hp-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ef4444, #22c55e);
+            transition: width 0.15s ease-out;
+        }
+
+        .fury-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f97316, #ff0055, #ffde59);
+            transition: width 0.12s ease-out;
+        }
+
+        .fury-ready {
+            animation: furyPulse 0.6s infinite alternate;
+        }
+
+        @keyframes furyPulse {
+            from { box-shadow: 0 0 8px #ff0055; }
+            to { box-shadow: 0 0 22px #ffde59, 0 0 32px #ff0055; }
+        }
+
+        #muteBtn {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 18px;
+            margin-top: 4px;
+        }
+
+        #muteBtn:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        /* Mobile Controls */
+        #mobileControls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        @media (pointer: coarse) {
+            #mobileControls.active {
+                display: flex;
+            }
+        }
+
+        .mobile-cluster {
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .m-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.45);
+            background: rgba(15, 10, 28, 0.78);
+            color: #fff;
+            font-family: 'Rubik', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .m-btn.laser {
+            border-color: #ff0055;
+            color: #ffde59;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 6, 18, 0.86);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 24px;
+            text-align: center;
+            transition: opacity 0.3s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .game-title {
+            font-family: 'Rubik', sans-serif;
+            font-size: clamp(28px, 6vw, 58px);
+            font-weight: 900;
+            letter-spacing: 1px;
+            background: linear-gradient(135deg, #ffde59 0%, #ff0055 55%, #00f5d4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 22px rgba(255, 0, 85, 0.45));
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #cbd5e1;
+            font-size: 15px;
+            margin-bottom: 24px;
+            max-width: 560px;
+            line-height: 1.5;
+        }
+
+        .controls-guide {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 28px;
+            max-width: 720px;
+            width: 100%;
+        }
+
+        @media (max-width: 680px) {
+            .controls-guide {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .guide-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 12px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .guide-icon { font-size: 24px; }
+
+        .guide-title {
+            font-family: 'Rubik', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: #ffde59;
+        }
+
+        .guide-desc {
+            font-size: 11px;
+            color: #e2e8f0;
+        }
+
+        .btn-primary {
+            font-family: 'Rubik', sans-serif;
+            font-size: 20px;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            padding: 17px 50px;
+            border: none;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #ff0055, #ff9900);
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 28px rgba(255, 0, 85, 0.55);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.06);
+            box-shadow: 0 0 40px rgba(255, 0, 85, 0.85);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.97);
+        }
+
+        .stats-grid {
+            display: flex;
+            gap: 18px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            padding: 14px 24px;
+            min-width: 140px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .stat-val {
+            font-family: 'Rubik', sans-serif;
+            font-size: 26px;
+            font-weight: 900;
+            color: #ffde59;
+        }
+
+        .stat-val.pink { color: #ff0055; }
+        .stat-val.cyan { color: #00f5d4; }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="score-box" id="scoreVal">0</div>
+            <div class="best-box">РЕКОРД: <span id="bestVal">0</span></div>
+            <div class="combo-badge" id="comboBadge">x2 РАЗГРОМ!</div>
+        </div>
+
+        <div class="hud-group hud-right">
+            <div class="bar-row">
+                <span class="bar-label">ЗДОРОВЬЕ</span>
+                <div class="bar-bg"><div class="hp-fill" id="hpBar"></div></div>
+            </div>
+            <div class="bar-row">
+                <span class="bar-label">ЯРОСТЬ</span>
+                <div class="bar-bg" id="furyBg"><div class="fury-fill" id="furyBar"></div></div>
+            </div>
+            <button id="muteBtn" title="Звук">🔊</button>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobileControls">
+        <div class="mobile-cluster">
+            <button class="m-btn" id="mLeft">◀</button>
+            <button class="m-btn" id="mRight">▶</button>
+        </div>
+        <div class="mobile-cluster">
+            <button class="m-btn" id="mJump">ПРЫГ</button>
+            <button class="m-btn" id="mStomp">ТОПОТ</button>
+            <button class="m-btn" id="mSwipe">ЛАПА</button>
+            <button class="m-btn laser" id="mLaser">ЛАЗЕР</button>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div class="overlay" id="startScreen">
+        <h1 class="game-title">КОТ-КАЙДЗЮ: РАЗГРОМ ГОРОДА</h1>
+        <p class="subtitle">Стань гигантским котом-монстром! Круши небоскрёбы, сбивай вертолёты и НЛО, копи Ярость и жги всё лазерами из глаз!</p>
+        
+        <div class="controls-guide">
+            <div class="guide-card">
+                <div class="guide-icon">🐾</div>
+                <div class="guide-title">ДВИЖЕНИЕ</div>
+                <div class="guide-desc">A / D или Стрелки</div>
+            </div>
+            <div class="guide-card">
+                <div class="guide-icon">🦘</div>
+                <div class="guide-title">ПРЫЖОК / ТОПОТ</div>
+                <div class="guide-desc">W / Пробел, в воздухе S</div>
+            </div>
+            <div class="guide-card">
+                <div class="guide-icon">💥</div>
+                <div class="guide-title">УДАР ЛАПОЙ</div>
+                <div class="guide-desc">ЛКМ или F</div>
+            </div>
+            <div class="guide-card">
+                <div class="guide-icon">⚡</div>
+                <div class="guide-title">ЛАЗЕР ИЗ ГЛАЗ</div>
+                <div class="guide-desc">ПКМ или E (100% Ярости)</div>
+            </div>
+        </div>
+
+        <button class="btn-primary" id="startBtn">В БОЙ!</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div class="overlay hidden" id="gameOverScreen">
+        <h1 class="game-title" style="font-size: clamp(28px, 5.5vw, 52px);">КАЙДЗЮ ПОВЕРЖЕН 😿</h1>
+        <p class="subtitle">Городская оборона сдержала пушистого титана... но он вернётся!</p>
+
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">СЧЁТ</div>
+                <div class="stat-val" id="finalScore">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">РЕКОРД</div>
+                <div class="stat-val cyan" id="finalBest">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">ЗДАНИЙ СНЕСЕНО</div>
+                <div class="stat-val pink" id="finalBuildings">0</div>
+            </div>
+        </div>
+
+        <button class="btn-primary" id="restartBtn">РАЗГРОМИТЬ СНОВА!</button>
+    </div>
+
+<script>
+/**
+ * КОТ-КАЙДЗЮ: РАЗГРОМ ГОРОДА
+ * 2D Side-Scrolling Kaiju Rampage Arcade Game
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI
+const hud = document.getElementById('hud');
+const scoreVal = document.getElementById('scoreVal');
+const bestVal = document.getElementById('bestVal');
+const comboBadge = document.getElementById('comboBadge');
+const hpBar = document.getElementById('hpBar');
+const furyBar = document.getElementById('furyBar');
+const furyBg = document.getElementById('furyBg');
+const muteBtn = document.getElementById('muteBtn');
+const mobileControls = document.getElementById('mobileControls');
+
+const startScreen = document.getElementById('startScreen');
+const gameOverScreen = document.getElementById('gameOverScreen');
+const startBtn = document.getElementById('startBtn');
+const restartBtn = document.getElementById('restartBtn');
+const finalScoreEl = document.getElementById('finalScore');
+const finalBestEl = document.getElementById('finalBest');
+const finalBuildingsEl = document.getElementById('finalBuildings');
+
+let width = window.innerWidth;
+let height = window.innerHeight;
+let groundY = height - 70;
+
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    groundY = height - 70;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ==========================================
+// ЗАГРУЗКА СПРАЙТА КОТА (17554.jpg)
+// ==========================================
+let catSprite = null;
+let catSpriteLoaded = false;
+
+(function loadCatSprite() {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+        try {
+            const off = document.createElement('canvas');
+            const size = 256;
+            off.width = size;
+            off.height = size;
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, size, size);
+
+            const imgData = octx.getImageData(0, 0, size, size);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i] < 28 && d[i + 1] < 28 && d[i + 2] < 28) {
+                    d[i + 3] = 0;
+                }
+            }
+            octx.putImageData(imgData, 0, 0);
+            catSprite = off;
+            catSpriteLoaded = true;
+        } catch (e) {
+            catSpriteLoaded = false;
+        }
+    };
+    img.onerror = function () {
+        catSpriteLoaded = false;
+    };
+    img.src = '17554.jpg';
+})();
+
+// Запасной векторный кот-кайдзю с розовым язычком
+function drawFallbackCat(ctx, w, h) {
+    const r = w * 0.45;
+    // Ушки
+    ctx.fillStyle = '#8b6f56';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.65, -r * 0.45);
+    ctx.lineTo(-r * 0.85, -r * 1.15);
+    ctx.lineTo(-r * 0.15, -r * 0.8);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(r * 0.65, -r * 0.45);
+    ctx.lineTo(r * 0.85, -r * 1.15);
+    ctx.lineTo(r * 0.15, -r * 0.8);
+    ctx.fill();
+
+    // Тело/голова
+    ctx.fillStyle = '#a48468';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.95, h * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Полоски
+    ctx.strokeStyle = '#4a3728';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.3, -r * 0.6);
+    ctx.lineTo(0, -r * 0.4);
+    ctx.lineTo(r * 0.3, -r * 0.6);
+    ctx.stroke();
+
+    // Глаза
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(-r * 0.32, -r * 0.25, r * 0.16, 0, Math.PI * 2);
+    ctx.arc(r * 0.32, -r * 0.25, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#090614';
+    ctx.beginPath();
+    ctx.arc(-r * 0.32, -r * 0.25, r * 0.08, 0, Math.PI * 2);
+    ctx.arc(r * 0.32, -r * 0.25, r * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Нос
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.05, r * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Розовый язычок
+    ctx.fillStyle = '#ff4d94';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.16, r * 0.14, r * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// ==========================================
+// WEB AUDIO API
+// ==========================================
+const AudioSys = {
+    ctx: null,
+    muted: false,
+    init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    playStomp() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.35);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+    },
+    playCrumble() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.25);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+    },
+    playSwipe() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    },
+    playKaijuMeow() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.45);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+    },
+    playLaser() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.3);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+    }
+};
+
+muteBtn.addEventListener('click', () => {
+    AudioSys.muted = !AudioSys.muted;
+    muteBtn.textContent = AudioSys.muted ? '🔇' : '🔊';
+});
+
+// ==========================================
+// ИГРОВОЕ СОСТОЯНИЕ
+// ==========================================
+let gameState = 'START';
+let score = 0;
+let bestScore = parseInt(localStorage.getItem('kot_kaiju_best') || '0', 10);
+bestVal.textContent = bestScore;
+
+let buildingsDestroyed = 0;
+let combo = 1;
+let comboTimer = 0;
+let cameraX = 0;
+let screenShake = 0;
+
+const GRAVITY = 1900;
+
+const kaiju = {
+    x: 200,
+    y: groundY,
+    vx: 0,
+    vy: 0,
+    w: 130,
+    h: 135,
+    hp: 100,
+    maxHp: 100,
+    fury: 0,
+    facing: 1,
+    onGround: true,
+    isStomping: false,
+    swipeTimer: 0,
+    swipeCooldown: 0,
+    laserTimer: 0,
+    invulnTimer: 0,
+    walkBob: 0
+};
+
+const keys = {};
+const mouse = { x: width * 0.7, y: height * 0.5 };
+
+let buildings = [];
+let enemies = [];
+let projectiles = [];
+let pickups = [];
+let particles = [];
+let shockwaves = [];
+let popups = [];
+
+let nextBuildingX = 450;
+let enemySpawnTimer = 1.5;
+
+// ==========================================
+// УПРАВЛЕНИЕ
+// ==========================================
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (gameState !== 'PLAYING') return;
+
+    if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') {
+        e.preventDefault();
+        triggerJump();
+    }
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        triggerStomp();
+    }
+    if (e.code === 'KeyF') {
+        triggerSwipe();
+    }
+    if (e.code === 'KeyE') {
+        triggerLaser();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState !== 'PLAYING') return;
+    AudioSys.init();
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    if (e.button === 0) triggerSwipe();
+    else if (e.button === 2) triggerLaser();
+});
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Mobile buttons
+document.getElementById('mLeft').addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowLeft'] = true; });
+document.getElementById('mLeft').addEventListener('touchend', () => { keys['ArrowLeft'] = false; });
+document.getElementById('mRight').addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowRight'] = true; });
+document.getElementById('mRight').addEventListener('touchend', () => { keys['ArrowRight'] = false; });
+document.getElementById('mJump').addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'PLAYING') triggerJump(); });
+document.getElementById('mStomp').addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'PLAYING') triggerStomp(); });
+document.getElementById('mSwipe').addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'PLAYING') triggerSwipe(); });
+document.getElementById('mLaser').addEventListener('touchstart', (e) => { e.preventDefault(); if (gameState === 'PLAYING') triggerLaser(); });
+
+// ==========================================
+// ДЕЙСТВИЯ КАЙДЗЮ
+// ==========================================
+function triggerJump() {
+    if (kaiju.onGround) {
+        kaiju.vy = -840;
+        kaiju.onGround = false;
+        kaiju.isStomping = false;
+        AudioSys.playSwipe();
+    }
+}
+
+function triggerStomp() {
+    if (!kaiju.onGround && !kaiju.isStomping) {
+        kaiju.isStomping = true;
+        kaiju.vy = 1450;
+    }
+}
+
+function triggerSwipe() {
+    if (kaiju.swipeCooldown > 0) return;
+    kaiju.swipeCooldown = 0.35;
+    kaiju.swipeTimer = 0.2;
+
+    const worldMouseX = mouse.x + cameraX;
+    kaiju.facing = worldMouseX >= kaiju.x ? 1 : -1;
+
+    AudioSys.playSwipe();
+    screenShake = Math.max(screenShake, 7);
+
+    const hitX = kaiju.x + kaiju.facing * 95;
+    const hitY = kaiju.y - kaiju.h * 0.45;
+    const hitR = 95;
+
+    // Удар по зданиям
+    for (let i = buildings.length - 1; i >= 0; i--) {
+        const b = buildings[i];
+        if (hitX + hitR > b.x && hitX - hitR < b.x + b.w && hitY + hitR > groundY - b.h) {
+            damageBuilding(i, 40);
+        }
+    }
+
+    // Удар по врагам
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        if (Math.hypot(en.x - hitX, en.y - hitY) < hitR + en.radius) {
+            destroyEnemy(i);
+        }
+    }
+
+    // Отбивание снарядов
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        if (Math.hypot(p.x - hitX, p.y - hitY) < hitR + 20) {
+            projectiles.splice(i, 1);
+            addPopup(p.x, p.y, 'ОТБИТО!', '#00f5d4', 16);
+        }
+    }
+}
+
+function triggerLaser() {
+    if (kaiju.fury < 100 || kaiju.laserTimer > 0) return;
+    kaiju.fury = 0;
+    kaiju.laserTimer = 4.0;
+    AudioSys.playKaijuMeow();
+    AudioSys.playLaser();
+    addPopup(kaiju.x, kaiju.y - kaiju.h - 20, 'ЛАЗЕР ИЗ ГЛАЗ!! ⚡', '#ff0055', 24);
+    updateHUD();
+}
+
+// ==========================================
+// ЗДАНИЯ, ВРАГИ, ПОДБОРЫ
+// ==========================================
+function spawnBuilding() {
+    const w = 90 + Math.random() * 90;
+    const h = 140 + Math.random() * 230;
+    const colors = ['#1e293b', '#312e81', '#3b0764', '#1f2937'];
+    const winColors = ['#fde047', '#38bdf8', '#f472b6'];
+
+    buildings.push({
+        x: nextBuildingX,
+        w,
+        h,
+        maxH: h,
+        hp: Math.floor(h * 0.45),
+        maxHp: Math.floor(h * 0.45),
+        color: colors[Math.floor(Math.random() * colors.length)],
+        winColor: winColors[Math.floor(Math.random() * winColors.length)],
+        cracks: 0
+    });
+
+    // Пикапы рядом со зданиями
+    if (Math.random() < 0.45) {
+        const r = Math.random();
+        let type = 'fish', emoji = '🐟';
+        if (r < 0.3) { type = 'milk'; emoji = '🥛'; }
+        else if (r < 0.55) { type = 'catnip'; emoji = '🌿'; }
+
+        pickups.push({
+            x: nextBuildingX + w / 2,
+            y: groundY - 22,
+            type,
+            emoji,
+            radius: 22
+        });
+    }
+
+    nextBuildingX += w + 35 + Math.random() * 75;
+}
+
+function damageBuilding(idx, dmg) {
+    const b = buildings[idx];
+    b.hp -= dmg;
+    b.cracks++;
+    screenShake = Math.max(screenShake, 9);
+    spawnParticles(b.x + b.w / 2, groundY - b.h * 0.5, '#94a3b8', 10, 260);
+    AudioSys.playCrumble();
+
+    if (b.hp <= 0) {
+        buildings.splice(idx, 1);
+        buildingsDestroyed++;
+        combo++;
+        comboTimer = 3.5;
+        const pts = 250 * combo;
+        score += pts;
+        kaiju.fury = Math.min(100, kaiju.fury + 14);
+        screenShake = 18;
+        spawnParticles(b.x + b.w / 2, groundY - b.h * 0.4, b.winColor, 24, 380);
+        addPopup(b.x + b.w / 2, groundY - b.h * 0.6, `СНЕСЕНО! +${pts}`, '#ffde59', 20);
+        updateHUD();
+    } else {
+        b.h = Math.max(50, b.maxH * (b.hp / b.maxHp));
+        score += 30 * combo;
+        kaiju.fury = Math.min(100, kaiju.fury + 4);
+        updateHUD();
+    }
+}
+
+function spawnEnemy() {
+    const fromRight = Math.random() < 0.75;
+    const x = cameraX + (fromRight ? width + 60 : -60);
+    const roll = Math.random();
+
+    if (roll < 0.35) {
+        // Полицейская машина
+        enemies.push({
+            x, y: groundY - 18,
+            vx: fromRight ? -180 : 180,
+            type: 'car', emoji: '🚓', radius: 22, shootTimer: 99
+        });
+    } else if (roll < 0.65) {
+        // Танк
+        enemies.push({
+            x, y: groundY - 20,
+            vx: fromRight ? -95 : 95,
+            type: 'tank', emoji: '🛡️', radius: 24, shootTimer: 1.8
+        });
+    } else if (roll < 0.85) {
+        // Вертолёт
+        enemies.push({
+            x, y: groundY - 220 - Math.random() * 140,
+            vx: fromRight ? -150 : 150,
+            type: 'heli', emoji: '🚁', radius: 24, shootTimer: 1.6
+        });
+    } else {
+        // НЛО
+        enemies.push({
+            x, y: groundY - 280 - Math.random() * 120,
+            vx: fromRight ? -190 : 190,
+            type: 'ufo', emoji: '🛸', radius: 24, shootTimer: 1.3
+        });
+    }
+}
+
+function destroyEnemy(idx) {
+    const en = enemies[idx];
+    enemies.splice(idx, 1);
+    combo++;
+    comboTimer = 3.5;
+    const pts = 150 * combo;
+    score += pts;
+    kaiju.fury = Math.min(100, kaiju.fury + 12);
+    screenShake = Math.max(screenShake, 10);
+    spawnParticles(en.x, en.y, '#ff9900', 16, 280);
+    addPopup(en.x, en.y - 20, `+${pts}`, '#00f5d4', 18);
+    AudioSys.playCrumble();
+    updateHUD();
+}
+
+function hurtKaiju(dmg) {
+    if (kaiju.invulnTimer > 0 || kaiju.laserTimer > 0) return;
+    kaiju.hp = Math.max(0, kaiju.hp - dmg);
+    kaiju.invulnTimer = 0.6;
+    screenShake = 14;
+    AudioSys.playKaijuMeow();
+    addPopup(kaiju.x, kaiju.y - kaiju.h, `-${dmg} HP`, '#ef4444', 20);
+    updateHUD();
+
+    if (kaiju.hp <= 0) {
+        gameOver();
+    }
+}
+
+function spawnParticles(x, y, color, count, maxSpeed) {
+    for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * maxSpeed;
+        particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 80,
+            color,
+            radius: 3 + Math.random() * 5,
+            life: 0.4 + Math.random() * 0.4,
+            maxLife: 0.8
+        });
+    }
+}
+
+function addPopup(x, y, text, color, size = 18) {
+    popups.push({ x, y, text, color, size, life: 0.9, vy: -55 });
+}
+
+function startGame() {
+    AudioSys.init();
+    score = 0;
+    buildingsDestroyed = 0;
+    combo = 1;
+    comboTimer = 0;
+    cameraX = 0;
+    screenShake = 0;
+
+    kaiju.x = 220;
+    kaiju.y = groundY;
+    kaiju.vx = 0;
+    kaiju.vy = 0;
+    kaiju.hp = 100;
+    kaiju.fury = 0;
+    kaiju.facing = 1;
+    kaiju.onGround = true;
+    kaiju.isStomping = false;
+    kaiju.swipeTimer = 0;
+    kaiju.swipeCooldown = 0;
+    kaiju.laserTimer = 0;
+    kaiju.invulnTimer = 0;
+
+    buildings = [];
+    enemies = [];
+    projectiles = [];
+    pickups = [];
+    particles = [];
+    popups = [];
+    shockwaves = [];
+
+    nextBuildingX = 420;
+    while (nextBuildingX < width + 600) {
+        spawnBuilding();
+    }
+
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    hud.classList.add('active');
+    mobileControls.classList.add('active');
+    updateHUD();
+}
+
+startBtn.addEventListener('click', startGame);
+restartBtn.addEventListener('click', startGame);
+
+function gameOver() {
+    gameState = 'GAMEOVER';
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('kot_kaiju_best', bestScore);
+    }
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScore;
+    finalBuildingsEl.textContent = buildingsDestroyed;
+
+    hud.classList.remove('active');
+    mobileControls.classList.remove('active');
+    gameOverScreen.classList.remove('hidden');
+}
+
+function updateHUD() {
+    scoreVal.textContent = score;
+    bestVal.textContent = Math.max(score, bestScore);
+    hpBar.style.width = `${(kaiju.hp / kaiju.maxHp) * 100}%`;
+    furyBar.style.width = `${kaiju.fury}%`;
+
+    if (kaiju.fury >= 100) furyBg.classList.add('fury-ready');
+    else furyBg.classList.remove('fury-ready');
+
+    if (combo > 1) {
+        comboBadge.textContent = `x${combo} РАЗГРОМ!`;
+        comboBadge.classList.add('visible');
+    } else {
+        comboBadge.classList.remove('visible');
+    }
+}
+
+// ==========================================
+// ОБНОВЛЕНИЕ (UPDATE)
+// ==========================================
+let lastTime = performance.now();
+
+function update(dt) {
+    if (gameState !== 'PLAYING') return;
+
+    if (kaiju.swipeCooldown > 0) kaiju.swipeCooldown -= dt;
+    if (kaiju.swipeTimer > 0) kaiju.swipeTimer -= dt;
+    if (kaiju.invulnTimer > 0) kaiju.invulnTimer -= dt;
+
+    if (combo > 1) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+            combo = 1;
+            updateHUD();
+        }
+    }
+
+    // Движение влево/вправо
+    let move = 0;
+    if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) move += 1;
+
+    if (move !== 0) {
+        kaiju.vx = move * 360;
+        kaiju.facing = move;
+        kaiju.walkBob += dt * 12;
+    } else {
+        kaiju.vx *= Math.pow(0.001, dt);
+    }
+
+    kaiju.x += kaiju.vx * dt;
+    if (kaiju.x < cameraX + 60) kaiju.x = cameraX + 60;
+
+    // Гравитация и прыжок
+    kaiju.vy += GRAVITY * dt;
+    kaiju.y += kaiju.vy * dt;
+
+    if (kaiju.y >= groundY) {
+        if (kaiju.isStomping) {
+            kaiju.isStomping = false;
+            screenShake = 24;
+            AudioSys.playStomp();
+            shockwaves.push({ x: kaiju.x, y: groundY, r: 10, maxR: 260, alpha: 1 });
+
+            // Урон от топота по зданиям и врагам
+            for (let i = buildings.length - 1; i >= 0; i--) {
+                const b = buildings[i];
+                if (Math.abs((b.x + b.w / 2) - kaiju.x) < 220) {
+                    damageBuilding(i, 65);
+                }
+            }
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                if (Math.abs(enemies[i].x - kaiju.x) < 240) {
+                    destroyEnemy(i);
+                }
+            }
+        }
+        kaiju.y = groundY;
+        kaiju.vy = 0;
+        kaiju.onGround = true;
+    }
+
+    // Камера следует за котом
+    const targetCam = kaiju.x - width * 0.28;
+    if (targetCam > cameraX) {
+        cameraX += (targetCam - cameraX) * Math.min(1, dt * 8);
+    }
+
+    // Генерация новых зданий впереди
+    while (nextBuildingX < cameraX + width + 400) {
+        spawnBuilding();
+    }
+
+    // Лазеры из глаз
+    if (kaiju.laserTimer > 0) {
+        kaiju.laserTimer -= dt;
+        screenShake = Math.max(screenShake, 5);
+        const worldMX = mouse.x + cameraX;
+        const worldMY = mouse.y;
+        const eyeY = kaiju.y - kaiju.h * 0.68;
+        const angle = Math.atan2(worldMY - eyeY, worldMX - kaiju.x);
+        const endX = kaiju.x + Math.cos(angle) * 900;
+        const endY = eyeY + Math.sin(angle) * 900;
+
+        // Проверяем пересечение лазера со зданиями и врагами
+        for (let i = buildings.length - 1; i >= 0; i--) {
+            const b = buildings[i];
+            if (b.x < Math.max(kaiju.x, endX) && b.x + b.w > Math.min(kaiju.x, endX)) {
+                damageBuilding(i, 140 * dt);
+            }
+        }
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const en = enemies[i];
+            const distToRay = Math.abs((endY - eyeY) * en.x - (endX - kaiju.x) * en.y + endX * eyeY - endY * kaiju.x) / 900;
+            if (distToRay < en.radius + 25) {
+                destroyEnemy(i);
+            }
+        }
+    }
+
+    // Спавн врагов
+    enemySpawnTimer -= dt;
+    if (enemySpawnTimer <= 0) {
+        spawnEnemy();
+        enemySpawnTimer = Math.max(0.8, 2.2 - score * 0.00005);
+    }
+
+    // Обновление врагов и стрельба
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        en.x += en.vx * dt;
+
+        en.shootTimer -= dt;
+        if (en.shootTimer <= 0) {
+            en.shootTimer = 2.0 + Math.random();
+            const dx = kaiju.x - en.x;
+            const dy = (kaiju.y - kaiju.h * 0.5) - en.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            projectiles.push({
+                x: en.x, y: en.y,
+                vx: (dx / dist) * 340,
+                vy: (dy / dist) * 340,
+                radius: 7
+            });
+        }
+
+        // Столкновение с котом
+        if (Math.abs(en.x - kaiju.x) < 55 && Math.abs(en.y - (kaiju.y - kaiju.h * 0.45)) < 60) {
+            if (!kaiju.onGround && kaiju.vy > 0) {
+                destroyEnemy(i);
+                kaiju.vy = -520;
+            } else {
+                destroyEnemy(i);
+                hurtKaiju(10);
+            }
+            continue;
+        }
+
+        if (en.x < cameraX - 200 || en.x > cameraX + width + 300) {
+            enemies.splice(i, 1);
+        }
+    }
+
+    // Снаряды
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (Math.abs(p.x - kaiju.x) < 48 && Math.abs(p.y - (kaiju.y - kaiju.h * 0.5)) < 55) {
+            projectiles.splice(i, 1);
+            hurtKaiju(8);
+            continue;
+        }
+        if (p.y > groundY || p.x < cameraX - 100 || p.x > cameraX + width + 100) {
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // Пикапы
+    for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        if (Math.abs(pk.x - kaiju.x) < 60 && Math.abs(pk.y - (kaiju.y - 40)) < 65) {
+            if (pk.type === 'fish') {
+                score += 200;
+                kaiju.fury = Math.min(100, kaiju.fury + 20);
+                addPopup(pk.x, pk.y - 20, '+200 🐟', '#00f5d4', 18);
+            } else if (pk.type === 'milk') {
+                kaiju.hp = Math.min(kaiju.maxHp, kaiju.hp + 25);
+                addPopup(pk.x, pk.y - 20, '+25 HP 🥛', '#22c55e', 18);
+            } else if (pk.type === 'catnip') {
+                kaiju.fury = Math.min(100, kaiju.fury + 50);
+                addPopup(pk.x, pk.y - 20, '+50% ЯРОСТЬ 🌿', '#ffde59', 18);
+            }
+            AudioSys.playKaijuMeow();
+            pickups.splice(i, 1);
+            updateHUD();
+        } else if (pk.x < cameraX - 100) {
+            pickups.splice(i, 1);
+        }
+    }
+
+    // Ударные волны, частицы, попапы
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const s = shockwaves[i];
+        s.r += 750 * dt;
+        s.alpha = 1 - s.r / s.maxR;
+        if (s.r >= s.maxR) shockwaves.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy += GRAVITY * 0.5 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.y += pop.vy * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) popups.splice(i, 1);
+    }
+
+    screenShake *= Math.pow(0.001, dt);
+    if (screenShake < 0.2) screenShake = 0;
+}
+
+// ==========================================
+// ОТРИСОВКА (DRAW)
+// ==========================================
+function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#070612');
+    grad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Луна
+    ctx.save();
+    ctx.fillStyle = '#fef08a';
+    ctx.shadowBlur = 40;
+    ctx.shadowColor = '#fde047';
+    ctx.beginPath();
+    ctx.arc(width * 0.82, height * 0.18, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Параллакс-силуэты города
+    ctx.fillStyle = '#0f172a';
+    const parallaxOffset = -(cameraX * 0.25) % 160;
+    for (let x = parallaxOffset - 160; x < width + 160; x += 160) {
+        const h = 140 + ((Math.abs(Math.floor((x - parallaxOffset) / 160)) * 73) % 140);
+        ctx.fillRect(x, groundY - h, 130, h);
+    }
+}
+
+function draw() {
+    drawBackground();
+
+    ctx.save();
+    if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+    ctx.translate(-cameraX, 0);
+
+    // Земля и дорога
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cameraX - 50, groundY, width + 100, height - groundY + 50);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cameraX - 50, groundY);
+    ctx.lineTo(cameraX + width + 50, groundY);
+    ctx.stroke();
+
+    // Здания
+    for (const b of buildings) {
+        if (b.x + b.w < cameraX - 50 || b.x > cameraX + width + 50) continue;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, groundY - b.h, b.w, b.h);
+
+        // Светящиеся окна
+        ctx.fillStyle = b.winColor;
+        const cols = Math.floor((b.w - 16) / 22);
+        const rows = Math.floor((b.h - 20) / 26);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                ctx.fillRect(b.x + 12 + c * 22, groundY - b.h + 14 + r * 26, 12, 16);
+            }
+        }
+
+        // Трещины
+        if (b.cracks > 0) {
+            ctx.strokeStyle = '#070612';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(b.x + b.w * 0.3, groundY - b.h);
+            ctx.lineTo(b.x + b.w * 0.5, groundY - b.h * 0.6);
+            ctx.lineTo(b.x + b.w * 0.4, groundY - b.h * 0.3);
+            ctx.stroke();
+        }
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Пикапы
+    for (const pk of pickups) {
+        ctx.font = '32px sans-serif';
+        ctx.fillText(pk.emoji, pk.x, pk.y);
+    }
+
+    // Враги
+    for (const en of enemies) {
+        ctx.font = '36px sans-serif';
+        ctx.fillText(en.emoji, en.x, en.y);
+    }
+
+    // Снаряды
+    ctx.fillStyle = '#ff0055';
+    for (const p of projectiles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Кот-Кайдзю
+    ctx.save();
+    const bobY = kaiju.onGround ? Math.sin(kaiju.walkBob) * 5 : 0;
+    ctx.translate(kaiju.x, kaiju.y - kaiju.h / 2 + bobY);
+    if (kaiju.invulnTimer > 0 && Math.floor(kaiju.invulnTimer * 15) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+    }
+    ctx.scale(kaiju.facing, 1);
+
+    if (catSpriteLoaded && catSprite) {
+        ctx.drawImage(catSprite, -kaiju.w / 2, -kaiju.h / 2, kaiju.w, kaiju.h);
+    } else {
+        drawFallbackCat(ctx, kaiju.w, kaiju.h);
+    }
+    ctx.restore();
+
+    // Взмах лапы
+    if (kaiju.swipeTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#00f5d4';
+        ctx.lineWidth = 10;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#00f5d4';
+        ctx.beginPath();
+        const arcX = kaiju.x + kaiju.facing * 75;
+        const arcY = kaiju.y - kaiju.h * 0.45;
+        if (kaiju.facing === 1) ctx.arc(arcX, arcY, 65, -Math.PI * 0.4, Math.PI * 0.4);
+        else ctx.arc(arcX, arcY, 65, Math.PI * 0.6, Math.PI * 1.4);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Лазер из глаз
+    if (kaiju.laserTimer > 0) {
+        const eyeY = kaiju.y - kaiju.h * 0.68;
+        const worldMX = mouse.x + cameraX;
+        const angle = Math.atan2(mouse.y - eyeY, worldMX - kaiju.x);
+        const endX = kaiju.x + Math.cos(angle) * 900;
+        const endY = eyeY + Math.sin(angle) * 900;
+
+        ctx.save();
+        ctx.strokeStyle = '#ff0055';
+        ctx.lineWidth = 18;
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = '#ff0055';
+        ctx.beginPath();
+        ctx.moveTo(kaiju.x - 12, eyeY);
+        ctx.lineTo(endX, endY);
+        ctx.moveTo(kaiju.x + 12, eyeY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Ударные волны
+    for (const s of shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 222, 89, ${s.alpha})`;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, s.r, s.r * 0.25, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Частицы
+    for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.radius, p.radius);
+        ctx.restore();
+    }
+
+    // Попапы
+    for (const pop of popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life / 0.9);
+        ctx.font = `900 ${pop.size}px 'Rubik', sans-serif`;
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+function gameLoop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
